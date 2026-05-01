@@ -1,0 +1,207 @@
+// OUOU - Prisma schema
+// Run: npx prisma migrate dev --name init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Enums ────────────────────────────────────────────
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+enum InterestedIn {
+  MEN
+  WOMEN
+  EVERYONE
+}
+
+enum Choice {
+  A
+  B
+}
+
+enum InteractionType {
+  LIKE
+  PASS
+}
+
+enum MatchStatus {
+  PENDING
+  MATCHED
+  UNMATCHED
+}
+
+// ─── Models ───────────────────────────────────────────
+
+model User {
+  id            String        @id @default(cuid())
+  email         String        @unique
+  passwordHash  String
+  displayName   String
+  birthDate     DateTime
+  gender        Gender
+  interestedIn  InterestedIn  @default(EVERYONE)
+  bio           String?       @db.Text
+  avatarUrl     String?
+  city          String?
+  latitude      Float?
+  longitude     Float?
+  isActive      Boolean       @default(true)
+  lastSeenAt    DateTime      @default(now())
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  answers       Answer[]
+  refreshTokens RefreshToken[]
+  interactionsSent     Interaction[] @relation("Interactor")
+  interactionsReceived Interaction[] @relation("Target")
+  matchesA      Match[]       @relation("UserA")
+  matchesB      Match[]       @relation("UserB")
+  messagesSent  Message[]     @relation("Sender")
+  conversationsA Conversation[] @relation("ConvUserA")
+  conversationsB Conversation[] @relation("ConvUserB")
+
+  @@index([gender, interestedIn, isActive])
+  @@index([city])
+  @@index([lastSeenAt])
+}
+
+model RefreshToken {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash  String   @unique
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  createdAt  DateTime @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model Questionnaire {
+  id          String     @id @default(cuid())
+  slug        String     @unique
+  title       String
+  category    String
+  description String?
+  emoji       String?
+  order       Int        @default(0)
+  isPublished Boolean    @default(true)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  questions   Question[]
+
+  @@index([category, isPublished])
+}
+
+model Question {
+  id              String        @id @default(cuid())
+  questionnaireId String
+  questionnaire   Questionnaire @relation(fields: [questionnaireId], references: [id], onDelete: Cascade)
+  order           Int           @default(0)
+  prompt          String
+
+  optionAText     String
+  optionAEmoji    String?
+  optionAImage    String?
+
+  optionBText     String
+  optionBEmoji    String?
+  optionBImage    String?
+
+  weight          Float         @default(1.0)
+  createdAt       DateTime      @default(now())
+
+  answers         Answer[]
+
+  @@index([questionnaireId, order])
+}
+
+model Answer {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  questionId String
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  choice     Choice
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([userId, questionId])
+  @@index([userId])
+  @@index([questionId, choice])
+}
+
+model Interaction {
+  id           String          @id @default(cuid())
+  fromUserId   String
+  fromUser     User            @relation("Interactor", fields: [fromUserId], references: [id], onDelete: Cascade)
+  toUserId     String
+  toUser       User            @relation("Target", fields: [toUserId], references: [id], onDelete: Cascade)
+  type         InteractionType
+  createdAt    DateTime        @default(now())
+
+  @@unique([fromUserId, toUserId])
+  @@index([toUserId, type])
+}
+
+model Match {
+  id              String      @id @default(cuid())
+  userAId         String
+  userA           User        @relation("UserA", fields: [userAId], references: [id], onDelete: Cascade)
+  userBId         String
+  userB           User        @relation("UserB", fields: [userBId], references: [id], onDelete: Cascade)
+  compatibility   Float
+  status          MatchStatus @default(PENDING)
+  matchedAt       DateTime?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  conversation    Conversation?
+
+  @@unique([userAId, userBId])
+  @@index([userAId, status])
+  @@index([userBId, status])
+}
+
+model Conversation {
+  id           String    @id @default(cuid())
+  matchId      String    @unique
+  match        Match     @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  userAId      String
+  userA        User      @relation("ConvUserA", fields: [userAId], references: [id], onDelete: Cascade)
+  userBId      String
+  userB        User      @relation("ConvUserB", fields: [userBId], references: [id], onDelete: Cascade)
+  lastMessageAt DateTime @default(now())
+  createdAt    DateTime  @default(now())
+
+  messages     Message[]
+
+  @@index([userAId, lastMessageAt])
+  @@index([userBId, lastMessageAt])
+}
+
+model Message {
+  id             String       @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  senderId       String
+  sender         User         @relation("Sender", fields: [senderId], references: [id], onDelete: Cascade)
+  content        String       @db.Text
+  readAt         DateTime?
+  createdAt      DateTime     @default(now())
+
+  @@index([conversationId, createdAt])
+  @@index([senderId])
+}

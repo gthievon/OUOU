@@ -1,0 +1,30 @@
+{
+  "expo": {
+    "name": "OUOU",
+    "slug": "ouou",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "ouou",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "backgroundColor": "#FF4D6D",
+      "resizeMode": "contain"
+    },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.ouou.app"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#FF4D6D"
+      },
+      "package": "com.ouou.app"
+    },
+    "extra": {
+      "apiUrl": "http://localhost:4000"
+    },
+    "plugins": [
+      "expo-secure-store"
+    ]
+  }
+}
